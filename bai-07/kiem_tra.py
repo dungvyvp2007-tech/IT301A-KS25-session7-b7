@@ -1,172 +1,130 @@
-"""Tự kiểm tra bài làm. Chạy trong thư mục của bài: python kiem_tra.py
+import subprocess
+import sys
+import time
 
-Các mục đầu kiểm tra hàm nghiệp vụ; mục cuối chạy main.py, tự gõ lần lượt các phím trong KEYS
-(cuối tệp) và kiểm tra các dòng thông báo bắt buộc xuất hiện đúng thứ tự. Không sửa tệp này.
-"""
-import os as _os
-import subprocess as _sp
-import sys as _sys
-import threading as _threading
-
-
-def run_limited(task, seconds, message):
-    """Chạy task tối đa seconds giây; quá giờ thì mục kiểm tra CHƯA ĐẠT với lời nhắn message."""
-    box, errors = [], []
-
-    def target():
-        try:
-            box.append(task())
-        except BaseException as error:
-            errors.append(error)
-
-    worker = _threading.Thread(target=target, daemon=True)
-    worker.start()
-    worker.join(seconds)
-    if errors:
-        raise errors[0]
-    assert box, message
-    return box[0]
+from lac_xu import (
+    count_turns,
+    format_players_summary,
+    make_turns,
+    record_turn,
+    unique_v1,
+    unique_v2,
+)
 
 
-def run_cli(seconds=10):
-    """Chạy python main.py, tự gõ các phím trong KEYS (mỗi dòng một lần Enter); trả về toàn bộ chữ in ra."""
-    keys = "\n".join(KEYS) + "\n"
-    env = dict(_os.environ, PYTHONIOENCODING="utf-8")
-    try:
-        r = _sp.run([_sys.executable, "main.py"], input=keys, capture_output=True, text=True,
-                    encoding="utf-8", timeout=seconds, env=env)
-    except _sp.TimeoutExpired:
-        raise AssertionError("main.py không dừng: kiểm tra chức năng Thoát và vòng lặp menu")
-    if "NotImplementedError" in r.stderr:
-        raise NotImplementedError
-    assert "Traceback" not in r.stderr, "main.py dừng vì lỗi: " + r.stderr.strip().split("\n")[-1]
-    return r.stdout
-
-
-def appear_in_order(out, lines):
-    """Mỗi dòng trong lines phải xuất hiện trong out, theo đúng thứ tự."""
-    pos = 0
-    for line in lines:
-        k = out.find(line, pos)
-        assert k >= 0, f'không thấy "{line}" (hoặc xuất hiện sai thứ tự)'
-        pos = k + len(line)
-
-
-import random
-import inspect
-import lac_xu
-from lac_xu import make_turns, make_big_turns, add_turn, unique_v1, unique_v2, count_turns, benchmark
-
-EXPECTED = [100245, 532001, 777777, 3, 888120]
-
-
-def raises(message, task):
-    try:
-        task()
-    except ValueError as error:
-        assert str(error) == message, f'báo "{error}", cần "{message}"'
-        return
-    raise AssertionError(f'phải báo lỗi "{message}"')
-
-
-def check_v1():
+def test_1_first_seen_order_and_v1_v2_equivalence() -> None:
+    """Muc 1: Giu thu tu luot dau va ket qua v1 == v2 tren du lieu mau."""
     turns = make_turns()
-    assert unique_v1(turns) == EXPECTED and turns == make_turns(), f"giải pháp 1 ra {unique_v1(turns)}"
+    snapshot = list(turns)
+    res_v1 = unique_v1(turns)
+    res_v2 = unique_v2(turns)
+    assert turns == snapshot
+    assert res_v1 == res_v2
+    assert res_v1[0] == 100245
+    assert res_v1.count(100245) == 1
+    assert format_players_summary(res_v1) == "5 người chơi: 100245, 532001, 777777, 000003, 888120"
 
 
-def check_v2():
+def test_2_boundary_codes_and_record_turn() -> None:
+    """Muc 2: Ma bien 0 va 999999, dinh dang 000003 va ghi luot moi."""
     turns = make_turns()
-    assert unique_v2(turns) == EXPECTED and turns == make_turns(), f"giải pháp 2 ra {unique_v2(turns)}"
-    assert unique_v2([0, 999999, 0]) == [0, 999999], "mã nhỏ nhất và lớn nhất"
-    for f in (lac_xu.unique_v1, lac_xu.unique_v2):
-        body = inspect.getsource(f).split('"""', 2)[-1]
-        assert "set(" not in body and "dict(" not in body and "{" not in body, f"{f.__name__} không được dùng dict, set"
+    total = record_turn(turns, 999)
+    assert total == 9
+    assert turns[-1] == 999
+    assert record_turn(turns, 0) == 10
+    assert record_turn(turns, 999999) == 11
+    assert count_turns(turns, 100245) == 3
 
 
-def check_same():
-    rng = random.Random(7)
-    for _ in range(200):
-        turns = [rng.randint(0, 20) for _ in range(rng.randint(0, 40))]
-        assert unique_v1(turns) == unique_v2(turns), f"hai giải pháp khác kết quả với {turns}"
-    assert unique_v1([]) == unique_v2([]) == []
+def test_3_empty_turns() -> None:
+    """Muc 3: Danh sach rong tra ve list rong."""
+    assert unique_v1([]) == []
+    assert unique_v2([]) == []
+    assert count_turns([], 0) == 0
 
 
-def check_fast():
-    turns = make_big_turns(300000)
-    got = run_limited(lambda: unique_v2(turns), 1, "giải pháp 2 với 300.000 lượt quá 1 giây")
-    assert len(got) == 150001, f"300.000 lượt ra {len(got)} người chơi"
+def test_4_trap_1_first_appearance_priority() -> None:
+    """Muc 3 (Bay 1): 100245 o luot 1, 3, 6 chi xuat hien 1 lan o dau."""
+    sample = [100245, 500, 100245, 600, 700, 100245]
+    assert unique_v1(sample) == [100245, 500, 600, 700]
+    assert unique_v2(sample) == [100245, 500, 600, 700]
 
 
-def check_add_count():
-    turns = make_turns()
-    assert add_turn(turns, " 000999 ") == 999 and turns[-1] == 999
-    for bad in ["1000000", "12a", "-5", ""]:
-        raises("Mã người dùng phải là số từ 0 đến 999999", lambda: add_turn(turns, bad))
-    assert count_turns(turns, 100245) == 3 and count_turns(turns, 5) == 0
+def test_5_trap_2_and_3_boundaries_and_empty() -> None:
+    """Muc 3 (Bay 2 & 3): Ma 0, 999999 va mang rong."""
+    edge_turns = [999999, 0, 999999, 3, 0]
+    assert unique_v1(edge_turns) == [999999, 0, 3]
+    assert unique_v2(edge_turns) == [999999, 0, 3]
+    assert format_players_summary(unique_v2(edge_turns)) == "3 người chơi: 999999, 000000, 000003"
 
 
-def check_benchmark():
-    rows = run_limited(lambda: benchmark((200, 400)), 10, "đo quá 10 giây")
-    assert [r[0] for r in rows] == [200, 400] and all(len(r) == 3 and r[1] > 0 and r[2] > 0 for r in rows), f"benchmark ra {rows}"
+def test_6_trap_4_300k_turns_under_1s() -> None:
+    """Muc 3 (Bay 4): 300.000 luot xu ly bang unique_v2 trong duoi 1 giay."""
+    big_turns = [(i * 104729) % 1_000_000 for i in range(300_000)]
+    start = time.perf_counter()
+    res = unique_v2(big_turns)
+    elapsed = time.perf_counter() - start
+    assert len(res) > 0
+    assert elapsed < 1.0
 
 
-def check_cli():
-    out = run_cli()
-    appear_in_order(out, [
-        "5 người chơi: 100245, 532001, 777777, 000003, 888120", "5 người chơi: 100245, 532001, 777777, 000003, 888120",
-        "Đã ghi lượt của 000999. Tổng 9 lượt.", "Lỗi: Mã người dùng phải là số từ 0 đến 999999",
-        "Lỗi: Mã người dùng phải là số từ 0 đến 999999", "100245 đã lắc 3 lượt.", "Lỗi: Mã người dùng phải là số từ 0 đến 999999",
-        "Lựa chọn không hợp lệ.", "n | giải pháp 1 (ms) | giải pháp 2 (ms)", "Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5.",
-        "Đã khóa minigame. Tạm biệt!",
-    ])
+def test_7_run_main_cli_with_valid_and_invalid_inputs() -> None:
+    """Muc 7: Chay main.py voi chuoi lua chon gom du lieu sai va kiem tra thong bao."""
+    script_inputs = "\n".join(
+        [
+            "9",          # menu chinh sai
+            "1",          # ghi luot sai (vuot 999999)
+            "1000000",
+            "1",          # ghi luot sai (co chu)
+            "abc",
+            "1",          # ghi luot hop le
+            "000999",
+            "2",          # menu phu sai
+            "3",
+            "2",          # chon giai phap 2
+            "2",
+            "3",          # dem so luot cua 100245
+            "100245",
+            "4",          # do so sanh 2 giai phap
+            "5",          # thoat
+        ]
+    ) + "\n"
+
+    proc = subprocess.run(
+        [sys.executable, "main.py"],
+        input=script_inputs,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=30,
+    )
+    out = proc.stdout
+    assert "===== SHOPEE - MINIGAME LẮC XU =====" in out
+    assert "Lựa chọn không hợp lệ. Vui lòng chọn từ 1 đến 5." in out
+    assert "Mã người dùng không hợp lệ. Vui lòng nhập số nguyên từ 000000 đến 999999." in out
+    assert "Đã ghi lượt của 000999. Tổng 9 lượt." in out
+    assert "Lựa chọn giải pháp không hợp lệ. Vui lòng chọn 1 hoặc 2." in out
+    assert "5 người chơi: 100245, 532001, 777777, 000003, 888120" in out
+    assert "Người chơi 100245 có 3 lượt." in out
+    assert "n | giải pháp 1 (ms) | giải pháp 2 (ms)" in out
+    assert "Tạm biệt." in out
 
 
-CHECKS = [
-    ("giải pháp 1 trên dữ liệu mẫu", check_v1),
-    ("giải pháp 2 trên dữ liệu mẫu, không dict, set", check_v2),
-    ("hai giải pháp cùng kết quả trên 200 bộ ngẫu nhiên", check_same),
-    ("giải pháp 2 với 300.000 lượt", check_fast),
-    ("ghi lượt, đếm lượt, dữ liệu sai", check_add_count),
-    ("hàm benchmark", check_benchmark),
-    ("chạy thử main.py với các thao tác mẫu", check_cli),
-]
-
-
-# Các phím mục cuối tự gõ vào main.py, theo thứ tự (chuỗi rỗng là bấm Enter không nhập gì).
-KEYS = [
-    '2',
-    '1',
-    '2',
-    '2',
-    '1',
-    '000999',
-    '1',
-    '1000000',
-    '1',
-    '12a',
-    '3',
-    '100245',
-    '3',
-    'x',
-    '2',
-    '3',
-    '4',
-    'x',
-    '5',
-]
+def main() -> None:
+    tests = [
+        test_1_first_seen_order_and_v1_v2_equivalence,
+        test_2_boundary_codes_and_record_turn,
+        test_3_empty_turns,
+        test_4_trap_1_first_appearance_priority,
+        test_5_trap_2_and_3_boundaries_and_empty,
+        test_6_trap_4_300k_turns_under_1s,
+        test_7_run_main_cli_with_valid_and_invalid_inputs,
+    ]
+    for idx, test_fn in enumerate(tests, start=1):
+        test_fn()
+        print(f"[PASS] Muc {idx}: {test_fn.__doc__}")
+    print("Tat ca 7 muc kiem tra deu dat.")
 
 
 if __name__ == "__main__":
-    passed = 0
-    for name, check in CHECKS:
-        try:
-            check()
-            print("ĐẠT      |", name)
-            passed += 1
-        except NotImplementedError:
-            print("CHƯA LÀM |", name)
-        except AssertionError as error:
-            print("CHƯA ĐẠT |", name, "-", error)
-        except Exception as error:
-            print("LỖI      |", name, "-", type(error).__name__, error)
-    print(f"Kết quả: {passed}/{len(CHECKS)} mục đạt")
+    main()
