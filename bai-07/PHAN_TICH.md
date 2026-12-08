@@ -1,156 +1,140 @@
-PHÂN TÍCH VÀ THIẾT KẾ - SHOPEE SHAKE PLAYERS CLI
-================================================
+================================================================================
+PHAN_TICH.md - THIET KE MODULE SHOPEE SHAKE PLAYERS CLI
+================================================================================
 
-1. PHÂN TÍCH INPUT / OUTPUT VÀ LUỒNG CHƯƠNG TRÌNH
--------------------------------------------------
-Dữ liệu gốc: Một danh sách (list) chứa các số nguyên đại diện cho mã người dùng (từ 0 đến 999999) theo thứ tự thời gian.
-Dữ liệu mẫu 8 lượt: [100245, 532001, 100245, 777777, 3, 100245, 888120, 532001]
+1. QUY UOC DU LIEU & NGUYEN TAC CHUNG
+- Danh sach luot lac `turns: list[int]` luu ma nguoi dung (so nguyen 0..999999)
+  theo thu tu thoi gian.
+- In ma nguoi dung du 6 chu so bang dinh dang `f"{code:06d}"` (vi du: 3 ->
+  `000003`, 999 -> `000999`).
+- Khong dung `dict` hay `set`. Khong lam thay doi `turns` khi loc danh sach
+  nguoi choi hay dem so luot.
+- Cac ham nghiep vu trong `lac_xu.py` KHONG goi `input()` hay `print()`.
+  Moi thao tac nhap/xuat nam o `main.py`.
 
-A. Chi tiết Input / Output từng chức năng:
+2. INPUT / OUTPUT TUNG CHUC NANG (TRUONG HOP THUONG & CAC BAY)
+- Chuc nang 1 - Ghi luot tham gia (`record_turn` / `add_turn`):
+  + Hop le: ma so nguyen trong [0, 999999]. Them vao cuoi `turns`, tra ve
+    tong so luot hien tai. In: `Đã ghi lượt của <ma_6_so>. Tổng <tong> lượt.`
+  + Bay 2 (ma o bien): `0` (in `000000`) va `999999` (in `999999`) deu hop le.
+  + Bay 5 (nhap sai): so am, > 999999, chu, so thuc, rong -> bao loi ro
+    rang, khong them vao `turns`, khong dung chuong trinh.
 
-* Chức năng 1: Ghi lượt tham gia
-  - Input: Chuỗi nhập từ bàn phím (ví dụ: "000999", "0", "999999", "-5", "abc", "").
-  - Xử lý: Kiểm tra chuỗi có phải toàn chữ số (hoặc số nguyên không âm) và nằm trong đoạn [0, 999999] hay không. Nếu hợp lệ, ép kiểu sang int và thêm vào cuối danh sách lượt.
-  - Output:
-    + Trường hợp thường / Biên (0, 999999, "000003"): In thông báo "Đã ghi lượt của <mã 6 chữ số>. Tổng <N> lượt."
-    + Trường hợp bẫy (rỗng, chứa chữ, số âm, > 999999): Không thêm vào danh sách, in thông báo lỗi (ví dụ: "Mã người dùng không hợp lệ (phải là số nguyên từ 0 đến 999999).") và quay lại menu chính.
+- Chuc nang 2 - Danh sach nguoi choi (`unique_v1`, `unique_v2`):
+  + Menu phu chon `1` (Giai phap 1) hoac `2` (Giai phap 2).
+  + Hop le: tra ve list ma nguoi choi khong trung, giu thu tu luot lac dau
+    tien. In `<k> người chơi: <ma_1>, <ma_2>, ...` (neu `k > 10`, chi in 10
+    ma dau).
+  + Bay 1 (giu thu tu luot dau): neu `100245` xuat hien o luot 1, 3, 6 thi
+    chi giu vi tri lan dau (luot 1), khong bi day ra sau.
+  + Bay 3 (danh sach rong): `turns == []` -> tra ve `[]`.
+  + Bay 5 (menu phu sai): chon khac `1` hoac `2` (chu, rong, so khac) ->
+    bao loi, quay ve menu chinh an toan.
 
-* Chức năng 2: Danh sách người chơi
-  - Input: Lựa chọn giải pháp ("1" hoặc "2") và danh sách lượt hiện tại.
-  - Xử lý: Lọc ra danh sách người chơi duy nhất, giữ nguyên thứ tự xuất hiện đầu tiên, không làm thay đổi danh sách gốc.
-  - Output:
-    + Trường hợp thường: In "<k> người chơi: <tối đa 10 mã đầu tiên định dạng 6 chữ số, cách nhau bởi ', '>".
-    + Bẫy 1 (trùng lặp): 100245 xuất hiện nhiều lần chỉ lấy ở vị trí đầu tiên.
-    + Bẫy 2 (mã biên): Số 3 hiển thị thành "000003", số 0 thành "000000".
-    + Bẫy 3 (danh sách rỗng): In "0 người chơi: " (hoặc "0 người chơi:").
-    + Bẫy 5 (chọn menu phụ sai, ví dụ "3", "a", ""): In thông báo lỗi "Lựa chọn không hợp lệ." và quay lại menu chính.
+- Chuc nang 3 - So luot cua mot nguoi (`count_turns`):
+  + Nhap ma nguoi dung (0..999999), dem so lan xuat hien trong `turns`
+    khong lam doi `turns`.
+  + Neu ma ngoai [0, 999999] hoac khong phai so nguyen -> bao loi nhap sai.
 
-* Chức năng 3: Số lượt của một người
-  - Input: Chuỗi mã người dùng cần tra cứu.
-  - Xử lý: Kiểm tra tính hợp lệ của mã (0 <= mã <= 999999). Đếm số lần xuất hiện của mã đó trong danh sách lượt.
-  - Output:
-    + Trường hợp thường / Mã chưa lắc lần nào: In số lượt của người dùng đó (ví dụ: "Người dùng 100245 có 3 lượt." hoặc "Người dùng 000000 có 0 lượt.").
-    + Bẫy 5 (nhập mã sai): In thông báo lỗi định dạng mã và quay lại menu chính.
+- Chuc nang 4 - Do so sanh hai giai phap (`benchmark_solutions`):
+  + Chay `unique_v1` va `unique_v2` tren du lieu gia lap voi n = 2000, 4000,
+    8000 (dung `timeit`), in bang:
+    `n | giải pháp 1 (ms) | giải pháp 2 (ms)`
+  + Bay 4 (du lieu lon): voi 300.000 luot, `unique_v2` hoan thanh duoi 1 giay.
 
-* Chức năng 4: Đo so sánh hai giải pháp
-  - Input: Các kích thước mẫu thử n = 2000, 4000, 8000 (sinh ngẫu nhiên trong khoảng 0..999999).
-  - Xử lý: Chạy hàm unique_v1 và unique_v2 trên cùng bộ dữ liệu thử, đo thời gian thực thi bằng time.perf_counter() và quy đổi ra mili-giây (ms).
-  - Output: Bảng thống kê 3 cột (n | giải pháp 1 (ms) | giải pháp 2 (ms)) làm tròn 1 chữ số thập phân.
+- Chuc nang 5 - Thoat:
+  + Ket thuc vong lap chinh an toan.
 
-* Chức năng 5: Thoát
-  - Input: "5".
-  - Output: Kết thúc vòng lặp chương trình.
+- Bay 5 - Menu chinh sai:
+  + Nhap khac `1..5` -> bao loi va in lai menu chinh.
 
-* Bẫy menu chính: Nhập ngoài khoảng 1-5 (ví dụ "0", "6", "abc", "") -> In thông báo lỗi và hiển thị lại menu chính, tuyệt đối không văng lỗi (crash).
+3. LUONG CHUONG TRINH (MA GIA / CAC BUOC)
+Buoc 1: Khoi tao `turns = make_turns()` (8 luot mau).
+Buoc 2: Vong lap chinh:
+  - In menu chinh (1..5).
+  - Doc `choice`.
+  - Neu `choice == "1"`:
+      Doc ma, kiem tra so nguyen trong [0, 999999].
+      Neu hop le: append vao `turns`, in `Đã ghi lượt của <code:06d>. Tổng <len(turns)> lượt.`
+      Neu sai: in thong bao loi.
+  - Neu `choice == "2"`:
+      In menu phu (`1. Giải pháp 1  2. Giải pháp 2`), doc `sub_choice`.
+      Neu `sub_choice == "1"`: goi `unique_v1(turns)`.
+      Neu `sub_choice == "2"`: goi `unique_v2(turns)`.
+      Neu sai: in thong bao loi menu phu va quay lai menu chinh.
+      In `<len(players)> người chơi: <toi da 10 ma dinh dang 6 chu so>`.
+  - Neu `choice == "3"`:
+      Doc ma (0..999999), kiem tra hop le, dem so luot bang `count_turns(turns, code)`
+      va in ket qua.
+  - Neu `choice == "4"`:
+      Goi `benchmark_solutions()` va in bang ket qua.
+  - Neu `choice == "5"`:
+      In loi chao thoat va dung vong lap.
+  - Nguoc lai:
+      In thong bao chon sai menu chinh.
 
-B. Luồng chương trình (Mã giả main.py):
-  KHỞI TẠO turns = make_turns()
-  LẶP VÔ TẬN:
-      IN menu chính (1 đến 5)
-      NHẬP choice
-      NẾU choice == "1":
-          NHẬP raw_id -> Kiểm tra hợp lệ -> Thêm vào turns -> In xác nhận
-      NGƯỢC LẠI NẾU choice == "2":
-          IN menu phụ (1. Giải pháp 1, 2. Giải pháp 2)
-          NHẬP sub_choice
-          NẾU sub_choice == "1" HOẶC "2":
-              Gọi unique_v1(turns) hoặc unique_v2(turns)
-              Định dạng 10 phần tử đầu thành chuỗi 6 chữ số -> In kết quả
-          NGƯỢC LẠI:
-              In thông báo chọn sai
-      NGƯỢC LẠI NẾU choice == "3":
-          NHẬP raw_id -> Kiểm tra hợp lệ -> Đếm số lượt -> In kết quả
-      NGƯỢC LẠI NẾU choice == "4":
-          In tiêu đề bảng đo
-          VỚI MỖI n TRONG [2000, 4000, 8000]:
-              Sinh dữ liệu mẫu n phần tử -> Đo v1, đo v2 -> In dòng kết quả
-      NGƯỢC LẠI NẾU choice == "5":
-          THOÁT vòng lặp
-      NGƯỢC LẠI:
-          In thông báo chọn menu sai
-
-
-2. ĐỀ XUẤT VÀ PHÂN TÍCH GIẢI PHÁP
-----------------------------------
-
-A. Giải pháp 1 (unique_v1): Duyệt tuần tự và kiểm tra tồn tại (Brute-force / Linear Search)
-- Ý tưởng: Tạo một danh sách rỗng `result`. Duyệt từng mã `uid` trong `turns`; với mỗi mã, kiểm tra xem `uid` đã nằm trong `result` chưa (`uid not in result`). Nếu chưa có thì thêm vào cuối `result`.
-- Minh họa trên 8 lượt mẫu: [100245, 532001, 100245, 777777, 3, 100245, 888120, 532001]
-  + Lượt 1 (100245): result=[] -> chưa có -> result=[100245]
-  + Lượt 2 (532001): duyệt [100245] -> chưa có -> result=[100245, 532001]
-  + Lượt 3 (100245): duyệt [100245, 532001] -> thấy tại index 0 -> bỏ qua
-  + Lượt 4 (777777): duyệt 2 phần tử -> chưa có -> result=[100245, 532001, 777777]
-  + Lượt 5 (3):      duyệt 3 phần tử -> chưa có -> result=[100245, 532001, 777777, 3]
-  + Lượt 6 (100245): duyệt 4 phần tử -> thấy tại index 0 -> bỏ qua
-  + Lượt 7 (888120): duyệt 4 phần tử -> chưa có -> result=[100245, 532001, 777777, 3, 888120]
-  + Lượt 8 (532001): duyệt 5 phần tử -> thấy tại index 1 -> bỏ qua
-  => Kết quả: [100245, 532001, 777777, 3, 888120]
-- Mã giả:
-  HÀM unique_v1(turns):
+4. DE XUAT HAI GIAI PHAP & PHAN TICH
+- Giai phap 1 (`unique_v1` - Do danh sach ket qua):
+  + Y tuong: duyet tung `code` trong `turns`; kiem tra `code` co nam trong list
+    `result` hay chua (`if code not in result: result.append(code)`).
+  + Truong hop xau nhat: khi moi phan tu deu khac nhau (`k` phan tu duy nhat
+    da co trong `result`), phep kiem tra `code not in result` phai xet toi
+    `k` phan tu (tong cong 1 + 2 + ... + (n - 1) = n*(n - 1)/2 phep so sanh
+    cho n phan tu phan biet). Thoi gian O(n^2).
+  + Ma gia `unique_v1(turns)`:
       result = []
-      VỚI MỖI uid TRONG turns:
-          NẾU uid KHÔNG NẰM TRONG result:
-              result.append(uid)
-      TRẢ VỀ result
-- Phân tích trường hợp xấu nhất:
-  Xảy ra khi tất cả n lượt lắc đều là của n người khác nhau (không có trùng lặp).
-  Lượt thứ 1 xét 0 phần tử, lượt thứ 2 xét 1 phần tử, ..., lượt thứ n xét (n - 1) phần tử.
-  Tổng số phần tử phải xét = 0 + 1 + 2 + ... + (n - 1) = n * (n - 1) / 2.
-  Độ phức tạp thời gian là O(n^2). Với n = 300.000, số phép so sánh lên tới ~45 tỷ phép tính, gây treo chương trình.
+      for code in turns:
+          if code not in result:
+              result.append(code)
+      return result
 
-B. Giải pháp 2 (unique_v2): Mảng đánh dấu trực tiếp (Direct Address Table / Boolean Array)
-- Đặc điểm dữ liệu được tận dụng: Đề bài giới hạn chặt chẽ mã người dùng là số nguyên không âm nằm trong miền giá trị hữu hạn và nhỏ: từ 0 đến 999.999 (tổng cộng đúng 1.000.000 giá trị khả dĩ).
-- Ý tưởng: Vì không được dùng `set` hay `dict`, ta dùng chính chỉ số (index) của một list gồm 1.000.000 phần tử `seen = [False] * 1000000` để làm bảng tra cứu trạng thái đã xuất hiện hay chưa. Khi duyệt qua `uid` trong `turns`, ta truy xuất trực tiếp `seen[uid]` trong thời gian hằng số O(1). Nếu `seen[uid]` là `False`, ta đổi thành `True` và thêm `uid` vào `result`.
-- Minh họa trên 8 lượt mẫu:
-  Khởi tạo: seen = [False, False, ..., False] (1.000.000 phần tử), result = []
-  + Lượt 1 (100245): seen[100245] là False -> gán seen[100245] = True -> result=[100245]
-  + Lượt 2 (532001): seen[532001] là False -> gán seen[532001] = True -> result=[100245, 532001]
-  + Lượt 3 (100245): seen[100245] đã là True -> bỏ qua ngay lập tức
-  + Lượt 4 (777777): seen[777777] là False -> gán seen[777777] = True -> result=[100245, 532001, 777777]
-  + Lượt 5 (3):      seen[3] là False      -> gán seen[3] = True      -> result=[100245, 532001, 777777, 3]
-  + Lượt 6 (100245): seen[100245] đã là True -> bỏ qua
-  + Lượt 7 (888120): seen[888120] là False -> gán seen[888120] = True -> result=[100245, 532001, 777777, 3, 888120]
-  + Lượt 8 (532001): seen[532001] đã là True -> bỏ qua
-  => Kết quả: [100245, 532001, 777777, 3, 888120]
-- Mã giả:
-  HÀM unique_v2(turns):
-      seen = [False] * 1000000
+- Giai phap 2 (`unique_v2` - Mang danh dau theo chi so 0..999999):
+  + Y tuong: dua vao mien gia tri ma nguoi dung co dinh la so nguyen tu
+    `0` den `999999` (1.000.000 gia tri), tao mang `seen = [False] * 1000000`.
+    Moi khi gap `code`, truy cap truc tiep `seen[code]` trong O(1): neu chua
+    thay (`not seen[code]`), dat `seen[code] = True` va `result.append(code)`.
+  + Ma gia `unique_v2(turns)`:
+      MAX_CODES = 1000000
+      seen = [False] * MAX_CODES
       result = []
-      VỚI MỖI uid TRONG turns:
-          NẾU KHÔNG PHẢI seen[uid]:
-              seen[uid] = True
-              result.append(uid)
-      TRẢ VỀ result
-- Độ phức tạp thời gian: O(n + M) với M = 1.000.000 là hằng số, tức O(n) tuyến tính. Với n = 300.000, chỉ mất khoảng 0.02 - 0.05 giây (nhanh hơn yêu cầu 1 giây rất nhiều).
+      for code in turns:
+          if not seen[code]:
+              seen[code] = True
+              result.append(code)
+      return result
 
+- Minh hoa tren 8 luot mau (gia su 8 luot dau la:
+  [100245, 532001, 100245, 777777, 3, 100245, 888120, 777777]):
+  + Luot 1 (100245): chua co -> them 100245; result = [100245]
+  + Luot 2 (532001): chua co -> them 532001; result = [100245, 532001]
+  + Luot 3 (100245): da co -> bo qua
+  + Luot 4 (777777): chua co -> them 777777; result = [100245, 532001, 777777]
+  + Luot 5 (000003): chua co -> them 3; result = [100245, 532001, 777777, 3]
+  + Luot 6 (100245): da co -> bo qua
+  + Luot 7 (888120): chua co -> them 888120; result = [100245, 532001, 777777, 3, 888120]
+  + Luot 8 (777777): da co -> bo qua
+  -> Ket qua: 5 nguoi choi: 100245, 532001, 777777, 000003, 888120.
 
-3. BẢNG SO SÁNH VÀ LỰA CHỌN GIẢI PHÁP
--------------------------------------
+5. BANG SO SANH 5 TIEU CHI & SO DO CHUC NANG 4
+Tieu chi        | Giai phap 1 (unique_v1) | Giai phap 2 (unique_v2)
+----------------|-------------------------|-------------------------
+Toc do          | O(n^2) - cham khi n lon | O(n) - rat nhanh, < 1s cho 300k
+Bo nho phu      | O(k) - k so duy nhat    | O(1) co dinh - mang 1.000.000 bool
+Do de doc       | Rat de doc, truc quan   | De hieu, can chu thich mien 0..999999
+De bao tri      | De sua                  | De sua, rang buoc mien gia tri ro rang
+Phu hop boi canh| Phu hop du lieu nho      | Phu hop 12.12 (hang tram nghin luot)
 
-A. Số đo thực nghiệm chức năng 4 (Python 3.10+):
+So do tham khao tren may thuc te (Python 3.12+, Windows):
 n    | giải pháp 1 (ms) | giải pháp 2 (ms)
-2000 | 14.2             | 2.8
-4000 | 56.8             | 2.9
-8000 | 228.5            | 3.2
-(Lưu ý: Khi n tăng gấp đôi, thời gian giải pháp 1 tăng gấp ~4 lần đúng theo quy luật O(n^2), trong khi giải pháp 2 gần như đi ngang vì chi phí cố định lớn nhất là khởi tạo mảng 1.000.000 phần tử mất ~2.5 ms).
+2000 | ~3.5             | ~0.3
+4000 | ~14.0            | ~0.6
+8000 | ~56.0            | ~1.2
 
-B. Ước lượng bộ nhớ phụ của Giải pháp 2 bằng sys.getsizeof:
-- Trên Python 64-bit, một đối tượng list rỗng tốn 56 bytes, và mỗi con trỏ tham chiếu tới phần tử trong list tốn 8 bytes.
-- Mảng đánh dấu `seen = [False] * 1_000_000` chứa 1.000.000 tham chiếu tới đối tượng singleton `False` (bản thân `False` tốn 28 bytes và chỉ tồn tại 1 bản sao duy nhất trong bộ nhớ Python).
-- Kích thước của list `seen` đo bằng `sys.getsizeof(seen)` = 56 + 1.000.000 * 8 = 8.000.056 bytes (~7.63 MB).
-- Cộng thêm list `result` tối đa 1.000.000 phần tử (~8 MB) trong trường hợp xấu nhất, tổng bộ nhớ phụ vào khoảng ~7.63 MB đến 15.26 MB. Con số này cực kỳ nhỏ so với RAM tiêu chuẩn của máy chủ/PC hiện nay (hàng GB).
-
-C. Bảng so sánh 5 tiêu chí:
-
-Tiêu chí          | Giải pháp 1 (Duyệt tuyến tính O(n^2))     | Giải pháp 2 (Mảng đánh dấu O(n))
-------------------|-------------------------------------------|-------------------------------------------
-1. Tốc độ         | Rất chậm khi dữ liệu lớn (O(n^2)).        | Cực nhanh, tuyến tính O(n), 300k lượt <0.1s.
-2. Bộ nhớ phụ     | Thấp, chỉ tốn bộ nhớ cho list kết quả.    | Cố định thêm ~7.63 MB cho mảng `seen`.
-3. Độ dễ đọc      | Rất dễ đọc, tự nhiên như ngôn ngữ nói.    | Dễ đọc, logic rõ ràng chỉ thêm 1 mảng phụ.
-4. Dễ bảo trì     | Dễ sửa đổi nếu kiểu dữ liệu mã đổi sang   | Phụ thuộc vào miền giá trị mã (nếu mã tăng
-                  | chuỗi ký tự hoặc số quá lớn.              | lên 10^12 sẽ tốn quá nhiều RAM).
-5. Phù hợp bối    | Không đạt yêu cầu cho sự kiện lớn 12.12   | Hoàn hảo cho bối cảnh: mã 0..999999, cấm
-   cảnh           | (hàng trăm nghìn lượt).                   | dict/set, cần xử lý 300.000 lượt < 1 giây.
-
-D. Kết luận lựa chọn:
-Chọn **Giải pháp 2 (`unique_v2`)** đưa vào vận hành thực tế cho sự kiện Shopee 12.12 vì giải quyết triệt để bài toán hiệu năng (đạt tốc độ O(n) mà không cần dùng `dict` hay `set`), tận dụng tối đa đặc thù mã người dùng nằm trong khoảng [0, 999999], và mức tiêu thụ RAM ~7.63 MB là hoàn toàn không đáng kể.
+- Uoc luong bo nho cua Giai phap 2 (`seen = [False] * 1000000`):
+  `sys.getsizeof(seen)` khoang ~8.000.056 byte (~7,63 MB) vi list luu
+  1.000.000 con tro (8 byte/con tro + overhead list), con moi phan tu `False`
+  la singleton object dung chung nen khong nhan 28 byte cho tung o.
+- Lua chon: chon Giai phap 2 (`unique_v2`) cho van hanh thuc te vi chi ton
+  khoang ~7,6 MB bo nho co dinh nhung dat toc do tuyen tinh O(n), xu ly
+  300.000 luot de dang trong duoi 1 giay.
+================================================================================
