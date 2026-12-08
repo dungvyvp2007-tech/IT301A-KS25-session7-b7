@@ -1,22 +1,19 @@
-"""
-Module main.py
-Chương trình giao diện dòng lệnh (CLI) cho Shopee Shake Players.
-"""
-
 from lac_xu import (
-    add_turn,
-    benchmark_unique,
+    MAX_USER_ID,
+    MIN_USER_ID,
+    benchmark_solutions,
     count_turns,
+    format_players_summary,
     format_user_id,
     make_turns,
-    parse_user_id,
+    record_turn,
     unique_v1,
     unique_v2,
 )
 
 
-def print_menu():
-    """Hiển thị menu chính của chương trình."""
+def print_main_menu() -> None:
+    """In menu chinh cua chuong trinh."""
     print("===== SHOPEE - MINIGAME LẮC XU =====")
     print("1. Ghi lượt tham gia")
     print("2. Danh sách người chơi")
@@ -25,80 +22,78 @@ def print_menu():
     print("5. Thoát")
 
 
-def handle_add_turn(turns):
-    """Xử lý chức năng 1: Ghi lượt tham gia."""
-    raw_id = input("Mã người dùng: ")
-    user_id = parse_user_id(raw_id)
-    if user_id is None:
-        print("Mã người dùng không hợp lệ (phải là số nguyên từ 0 đến 999999).")
+def parse_non_negative_int(raw: str) -> int | None:
+    """Chuyen chuoi nhap thanh so nguyen khong am neu chi gom chu so."""
+    text = raw.strip()
+    if not text or not text.isdigit():
+        return None
+    return int(text)
+
+
+def handle_record_turn(turns: list[int]) -> None:
+    """Xu ly chuc nang 1: ghi luot tham gia."""
+    raw = input("Mã người dùng: ")
+    user_id = parse_non_negative_int(raw)
+    if user_id is None or user_id < MIN_USER_ID or user_id > MAX_USER_ID:
+        print("Mã người dùng không hợp lệ. Vui lòng nhập số nguyên từ 000000 đến 999999.")
         return
-    add_turn(turns, user_id)
-    print(f"Đã ghi lượt của {format_user_id(user_id)}. Tổng {len(turns)} lượt.")
+    total = record_turn(turns, user_id)
+    print(f"Đã ghi lượt của {format_user_id(user_id)}. Tổng {total} lượt.")
 
 
-def handle_list_players(turns):
-    """Xử lý chức năng 2: Hiển thị danh sách người chơi duy nhất."""
+def handle_unique_players(turns: list[int]) -> None:
+    """Xu ly chuc nang 2: chon giai phap va in danh sach nguoi choi."""
     print("1. Giải pháp 1  2. Giải pháp 2")
-    sub_choice = input("Chọn giải pháp: ").strip()
-    if sub_choice == "1":
+    choice = input("Chọn giải pháp: ").strip()
+    if choice == "1":
         players = unique_v1(turns)
-    elif sub_choice == "2":
+    elif choice == "2":
         players = unique_v2(turns)
     else:
-        print("Giải pháp không hợp lệ.")
+        print("Lựa chọn giải pháp không hợp lệ. Vui lòng chọn 1 hoặc 2.")
         return
-
-    first_ten = [format_user_id(uid) for uid in players[:10]]
-    formatted_list = ", ".join(first_ten)
-    if formatted_list:
-        print(f"{len(players)} người chơi: {formatted_list}")
-    else:
-        print("0 người chơi:")
+    print(format_players_summary(players, limit=10))
 
 
-def handle_count_turns(turns):
-    """Xử lý chức năng 3: Đếm số lượt của một người dùng."""
-    raw_id = input("Mã người dùng: ")
-    user_id = parse_user_id(raw_id)
-    if user_id is None:
-        print("Mã người dùng không hợp lệ (phải là số nguyên từ 0 đến 999999).")
+def handle_count_turns(turns: list[int]) -> None:
+    """Xu ly chuc nang 3: dem so luot cua mot nguoi."""
+    raw = input("Mã người dùng: ")
+    user_id = parse_non_negative_int(raw)
+    if user_id is None or user_id < MIN_USER_ID or user_id > MAX_USER_ID:
+        print("Mã người dùng không hợp lệ. Vui lòng nhập số nguyên từ 000000 đến 999999.")
         return
     total = count_turns(turns, user_id)
-    print(f"Người dùng {format_user_id(user_id)} có {total} lượt.")
+    print(f"Người chơi {format_user_id(user_id)} có {total} lượt.")
 
 
-def handle_benchmark():
-    """Xử lý chức năng 4: Đo và so sánh thời gian chạy hai giải pháp."""
-    results = benchmark_unique((2000, 4000, 8000))
+def handle_benchmark() -> None:
+    """Xu ly chuc nang 4: in bang do so sanh hai giai phap."""
+    rows = benchmark_solutions()
     print("n | giải pháp 1 (ms) | giải pháp 2 (ms)")
-    for n, t1, t2 in results:
-        print(f"{n} | {t1:.1f} | {t2:.1f}")
+    for row in rows:
+        print(f"{row['n']} | {row['v1_ms']} | {row['v2_ms']}")
 
 
-def main():
-    """Vòng lặp điều khiển chính của ứng dụng CLI."""
+def run_cli() -> None:
+    """Chay vong lap chinh cua Shopee Shake Players CLI."""
     turns = make_turns()
     while True:
-        print_menu()
-        try:
-            choice = input("Chọn chức năng (1-5): ").strip()
-        except EOFError:
-            break
-
+        print_main_menu()
+        choice = input("Chọn chức năng (1-5): ").strip()
         if choice == "1":
-            handle_add_turn(turns)
+            handle_record_turn(turns)
         elif choice == "2":
-            handle_list_players(turns)
+            handle_unique_players(turns)
         elif choice == "3":
             handle_count_turns(turns)
         elif choice == "4":
             handle_benchmark()
         elif choice == "5":
-            print("Đã thoát chương trình.")
+            print("Tạm biệt.")
             break
         else:
             print("Lựa chọn không hợp lệ. Vui lòng chọn từ 1 đến 5.")
 
 
 if __name__ == "__main__":
-    main()
+    run_cli()
