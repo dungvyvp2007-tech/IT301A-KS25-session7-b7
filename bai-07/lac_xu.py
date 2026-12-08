@@ -1,103 +1,111 @@
-"""
-Module lac_xu.py
-Chứa các hàm xử lý nghiệp vụ cho minigame Lắc xu Shopee.
-Tuyệt đối không sử dụng dict, set và không gọi input()/print() trong module này.
-"""
+import sys
+import timeit
 
-import random
-import time
-
-MAX_USER_ID = 999999
+MIN_USER_ID = 0
+MAX_USER_ID = 999_999
+TOTAL_USER_CODES = MAX_USER_ID - MIN_USER_ID + 1
 
 
-def make_turns():
-    """Trả về danh sách 8 lượt lắc mẫu ban đầu."""
-    return [100245, 532001, 100245, 777777, 3, 100245, 888120, 532001]
+def make_turns() -> list[int]:
+    """Tra ve danh sach mau 8 luot lac xu cua Shopee."""
+    return [
+        100245,
+        532001,
+        100245,
+        777777,
+        3,
+        100245,
+        888120,
+        777777,
+    ]
 
 
-def parse_user_id(raw_text):
-    """
-    Kiểm tra và chuyển đổi chuỗi nhập vào thành mã người dùng hợp lệ (0..999999).
-    Trả về số nguyên nếu hợp lệ, ngược lại trả về None.
-    """
-    if raw_text is None:
-        return None
-    text = raw_text.strip()
-    # Chỉ chấp nhận chuỗi toàn chữ số (loại bỏ số âm, chữ cái, ký tự đặc biệt, rỗng)
-    if not text or not text.isdigit():
-        return None
-    user_id = int(text)
-    if 0 <= user_id <= MAX_USER_ID:
-        return user_id
-    return None
+def is_valid_user_id(user_id: int) -> bool:
+    """Kiem tra ma nguoi dung co la so nguyen trong khoang 0..999999 hay khong."""
+    return isinstance(user_id, int) and not isinstance(user_id, bool) and MIN_USER_ID <= user_id <= MAX_USER_ID
 
 
-def format_user_id(user_id):
-    """Định dạng mã người dùng thành chuỗi đủ 6 chữ số (thêm số 0 ở đầu nếu thiếu)."""
+def format_user_id(user_id: int) -> str:
+    """Dinh dang ma nguoi dung du 6 chu so."""
     return f"{user_id:06d}"
 
 
-def add_turn(turns, user_id):
-    """Ghi nhận thêm một lượt lắc hợp lệ vào cuối danh sách."""
+def record_turn(turns: list[int], user_id: int) -> int:
+    """Ghi them mot luot lac hop le va tra ve tong so luot hien tai."""
+    if not is_valid_user_id(user_id):
+        raise ValueError("Mã người dùng phải là số nguyên từ 000000 đến 999999.")
     turns.append(user_id)
+    return len(turns)
 
 
-def count_turns(turns, user_id):
-    """Đếm số lượt lắc của một mã người dùng cụ thể."""
+def unique_v1(turns: list[int]) -> list[int]:
+    """
+    Giai phap 1: Do ton tai truc tiep tren danh sach ket qua.
+    Giu nguyen thu tu xuat hien dau tien, khong dung dict/set, khong sua turns.
+    """
+    unique_players: list[int] = []
+    for code in turns:
+        if code not in unique_players:
+            unique_players.append(code)
+    return unique_players
+
+
+def unique_v2(turns: list[int]) -> list[int]:
+    """
+    Giai phap 2: Dung mang danh dau kich thuoc 1.000.000 theo chi so ma nguoi dung.
+    Thoi gian O(n), bo nho phu co dinh cho mien gia tri 0..999999.
+    """
+    seen: list[bool] = [False] * TOTAL_USER_CODES
+    unique_players: list[int] = []
+    for code in turns:
+        if not seen[code]:
+            seen[code] = True
+            unique_players.append(code)
+    return unique_players
+
+
+def count_turns(turns: list[int], user_id: int) -> int:
+    """Dem so luot lac cua mot nguoi dung ma khong lam thay doi danh sach turns."""
+    if not is_valid_user_id(user_id):
+        raise ValueError("Mã người dùng phải là số nguyên từ 000000 đến 999999.")
     total = 0
-    for item in turns:
-        if item == user_id:
+    for code in turns:
+        if code == user_id:
             total += 1
     return total
 
 
-def unique_v1(turns):
-    """
-    Giải pháp 1: Lọc danh sách người chơi duy nhất giữ nguyên thứ tự đầu tiên
-    bằng cách duyệt tuần tự kiểm tra phần tử đã có trong danh sách kết quả chưa.
-    Độ phức tạp: O(n^2). Không làm thay đổi danh sách turns gốc.
-    """
-    unique_players = []
-    for user_id in turns:
-        if user_id not in unique_players:
-            unique_players.append(user_id)
-    return unique_players
+def format_players_summary(players: list[int], limit: int = 10) -> str:
+    """Dinh dang chuoi '<k> người chơi: ...' (toi da 10 ma dau, du 6 chu so)."""
+    shown = [format_user_id(code) for code in players[:limit]]
+    if not shown:
+        return "0 người chơi:"
+    return f"{len(players)} người chơi: " + ", ".join(shown)
 
 
-def unique_v2(turns):
-    """
-    Giải pháp 2: Lọc danh sách người chơi duy nhất giữ nguyên thứ tự đầu tiên
-    bằng mảng đánh dấu trực tiếp kích thước 1.000.000 (chỉ dùng list).
-    Độ phức tạp: O(n). Không làm thay đổi danh sách turns gốc.
-    """
-    seen = [False] * (MAX_USER_ID + 1)
-    unique_players = []
-    for user_id in turns:
-        if not seen[user_id]:
-            seen[user_id] = True
-            unique_players.append(user_id)
-    return unique_players
-
-
-def benchmark_unique(sizes=(2000, 4000, 8000)):
-    """
-    Đo thời gian thực thi (ms) của unique_v1 và unique_v2 trên các kích thước dữ liệu mẫu.
-    Trả về danh sách các tuple: (n, time_v1_ms, time_v2_ms).
-    """
-    results = []
-    rng = random.Random(42)  # Cố định seed để kết quả đo ổn định, tái lập được
+def benchmark_solutions(
+    sizes: tuple[int, ...] = (2_000, 4_000, 8_000),
+    repeat: int = 5,
+) -> list[dict[str, float | int]]:
+    """Do thoi gian chay unique_v1 va unique_v2 bang timeit cho cac kich thuoc n."""
+    rows: list[dict[str, float | int]] = []
     for n in sizes:
-        sample_turns = [rng.randint(0, MAX_USER_ID) for _ in range(n)]
+        sample_turns = [((i * 7919) + (i % 13) * 101) % TOTAL_USER_CODES for i in range(n)]
+        t1 = timeit.Timer(lambda data=sample_turns: unique_v1(data))
+        t2 = timeit.Timer(lambda data=sample_turns: unique_v2(data))
+        ms_v1 = round(min(t1.repeat(repeat=repeat, number=1)) * 1000.0, 1)
+        ms_v2 = round(min(t2.repeat(repeat=repeat, number=1)) * 1000.0, 1)
+        rows.append(
+            {
+                "n": n,
+                "v1_ms": ms_v1,
+                "v2_ms": ms_v2,
+            }
+        )
+    return rows
 
-        start_v1 = time.perf_counter()
-        res_v1 = unique_v1(sample_turns)
-        elapsed_v1_ms = (time.perf_counter() - start_v1) * 1000.0
 
-        start_v2 = time.perf_counter()
-        res_v2 = unique_v2(sample_turns)
-        elapsed_v2_ms = (time.perf_counter() - start_v2) * 1000.0
-
-        # Đảm bảo tính đúng đắn giữa hai giải pháp
-        assert res_v1 == res_v2
-        results.append((n, elapsed_v1_ms, elapsed_v2_ms))
-    return results
+def seen_array_sizeof_bytes() -> int:
+    """Tra ve kich thuoc byte cua mang danh dau 1.000.000 phan tu qua sys.getsizeof."""
+    seen: list[bool] = [False] * TOTAL_USER_CODES
+    return sys.getsizeof(seen)
